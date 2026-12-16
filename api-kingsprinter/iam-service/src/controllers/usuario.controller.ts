@@ -1,5 +1,13 @@
 import { Request, Response } from 'express';
-import { cadastrarUsuario, listarUsuarios } from '../services/usuario.service';
+import { RequisicaoAutenticada } from '../middlewares/auth.middleware';
+import {
+  autenticarUsuario,
+  cadastrarUsuario,
+  listarUsuarios,
+  obterPerfilUsuario,
+  alterarPapelUsuario,
+  alterarAssinaturaUsuario
+} from '../services/usuario.service';
 
 export async function criarUsuarioController(req: Request, res: Response) {
   const { nome, email, senha } = req.body;
@@ -21,6 +29,65 @@ export async function criarUsuarioController(req: Request, res: Response) {
   }
 }
 
+export async function alterarPapelController(req: Request, res: Response) {
+  const id = Number(req.params.id);
+  const { papel } = req.body;
+
+  if (Number.isNaN(id) || !papel) {
+    return res.status(400).json({ erro: 'id válido e papel são obrigatórios.' });
+  }
+
+  try {
+    const usuario = await alterarPapelUsuario(id, papel);
+    return res.status(200).json(usuario);
+  } catch (erro) {
+    if (erro instanceof Error && erro.message === 'PAPEL_INVALIDO') {
+      return res.status(400).json({ erro: 'Papel inválido. Use um papel valido.' });
+    }
+    if (erro instanceof Error && erro.message === 'USUARIO_NAO_ENCONTRADO') {
+      return res.status(404).json({ erro: 'Usuário não encontrado.' });
+    }
+
+    console.error(erro);
+    return res.status(500).json({ erro: 'Erro interno ao alterar papel.' });
+  }
+}
+
+export async function loginController(req: Request, res: Response) {
+  const { email, senha } = req.body;
+
+  if (!email || !senha) {
+    return res.status(400).json({ erro: 'email e senha são obrigatórios.' });
+  }
+
+  try {
+    const resultado = await autenticarUsuario({ email, senha });
+    return res.status(200).json(resultado);
+  } catch (erro) {
+    if (erro instanceof Error && erro.message === 'CREDENCIAIS_INVALIDAS') {
+      return res.status(401).json({ erro: 'E-mail ou senha inválidos.' });
+    }
+
+    console.error(erro);
+    return res.status(500).json({ erro: 'Erro interno ao autenticar usuário.' });
+  }
+}
+
+export async function perfilController(req: RequisicaoAutenticada, res: Response) {
+  try {
+    const usuario = await obterPerfilUsuario(req.usuario!.sub);
+
+    if (!usuario) {
+      return res.status(404).json({ erro: 'Usuário não encontrado.' });
+    }
+
+    return res.status(200).json(usuario);
+  } catch (erro) {
+    console.error(erro);
+    return res.status(500).json({ erro: 'Erro interno ao buscar perfil.' });
+  }
+}
+
 export async function listarUsuariosController(_req: Request, res: Response) {
   try {
     const usuarios = await listarUsuarios();
@@ -29,4 +96,47 @@ export async function listarUsuariosController(_req: Request, res: Response) {
     console.error(erro);
     return res.status(500).json({ erro: 'Erro interno ao listar usuários.' });
   }
+}
+
+export async function alterarAssinaturaController(req: Request, res: Response) {
+  const id = Number(req.params.id);
+  const { plano, status_assinatura, dias_validade } = req.body;
+
+  if (Number.isNaN(id) || !plano || !status_assinatura) {
+    return res.status(400).json({
+      erro: 'id válido, plano e status_assinatura são obrigatórios.',
+    });
+  }
+
+  try {
+    const usuario = await alterarAssinaturaUsuario({
+      id,
+      plano,
+      status_assinatura,
+      dias_validade,
+    });
+    return res.status(200).json(usuario);
+  } catch (erro) {
+    if (erro instanceof Error && erro.message === 'PLANO_INVALIDO') {
+      return res.status(400).json({ erro: 'Plano inválido. Use "gratuito" ou "pro".' });
+    }
+    if (erro instanceof Error && erro.message === 'STATUS_ASSINATURA_INVALIDO') {
+      return res.status(400).json({
+        erro: 'Status inválido. Use "inativa", "ativa", "cancelada" ou "expirada".',
+      });
+    }
+    if (erro instanceof Error && erro.message === 'USUARIO_NAO_ENCONTRADO') {
+      return res.status(404).json({ erro: 'Usuário não encontrado.' });
+    }
+
+    console.error(erro);
+    return res.status(500).json({ erro: 'Erro interno ao alterar assinatura.' });
+  }
+}
+
+export function validarAcessoProController(req: RequisicaoAutenticada, res: Response) {
+  return res.status(200).json({
+    mensagem: 'Acesso Pro liberado.',
+    usuario_id: req.usuario?.sub,
+  });
 }
