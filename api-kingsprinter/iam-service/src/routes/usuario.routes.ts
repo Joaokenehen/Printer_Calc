@@ -9,6 +9,8 @@ import {
   alterarAssinaturaController,
   esqueciSenhaController,
   redefinirSenhaController,
+  cancelarAssinaturaPropria,
+  reativarAssinaturaPropria,
 } from '../controllers/usuario.controller';
 import { autenticarToken, autorizarPapeis, exigirAssinaturaAtiva } from '../middlewares/auth.middleware';
 import { limiteEsqueciSenha, limiteRedefinirSenha } from '../middlewares/rate_limit.middleware';
@@ -23,6 +25,8 @@ usuarioRoutes.post('/redefinir-senha',limiteRedefinirSenha, redefinirSenhaContro
 
 // Qualquer usuário autenticado
 usuarioRoutes.get('/me', autenticarToken, perfilController);
+usuarioRoutes.patch('/me/assinatura/cancelar', autenticarToken, cancelarAssinaturaPropria);
+usuarioRoutes.patch('/me/assinatura/reativar', autenticarToken, reativarAssinaturaPropria);
 
 // Somente administradores
 usuarioRoutes.get('/usuarios', autenticarToken, autorizarPapeis('admin'), listarUsuariosController);

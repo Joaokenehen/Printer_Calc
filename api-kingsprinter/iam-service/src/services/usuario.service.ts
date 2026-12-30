@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
-import { PapelUsuario, PlanoUsuario, StatusAssinatura } from '../models/usuario.model';
+import { PapelUsuario, PlanoUsuario, StatusAssinatura, Usuario } from '../models/usuario.model';
 import {
   buscarUsuarioPorEmail,
   buscarUsuarioPorId,
@@ -10,9 +10,11 @@ import {
   atualizarPapelUsuario,
   atualizarAssinaturaUsuario,
   atualizarSenhaELimparToken,
-  buscarUsuarioPorTokenRecuperacao,
   salvarTokenRecuperacao,
-  registrarTentativaInvalida
+  registrarTentativaInvalida,
+  cancelarAssinaturaDoUsuario,
+  reativarAssinaturaDoUsuario,
+  
 } from '../repositories/usuario.repository';
 import { enviarEmailRecuperacao } from './email.service';
 
@@ -43,6 +45,20 @@ function obterJwtSecret(): string {
     throw new Error('JWT_SECRET não configurado no ambiente.');
   }
   return segredo;
+}
+
+function adicionarMeses(dataBase: Date, meses = 1): Date {
+  const resultado = new Date(dataBase);
+  const diaOriginal = resultado.getDate();
+
+  resultado.setMonth(resultado.getMonth() + meses);
+
+  // Evita pular de mês quando o mês seguinte tem menos dias (ex.: 31/01 -> 28/02)
+  if (resultado.getDate() < diaOriginal) {
+    resultado.setDate(0);
+  }
+
+  return resultado;
 }
 
 function gerarHashToken(token: string): string {
@@ -80,8 +96,10 @@ export async function alterarAssinaturaUsuario({
   let expiraEm: Date | null = null;
 
   if (status_assinatura === 'ativa') {
-    const dias = dias_validade && dias_validade > 0 ? dias_validade : 30;
-    expiraEm = new Date(Date.now() + dias * 24 * 60 * 60 * 1000);
+    expiraEm =
+      dias_validade && dias_validade > 0
+        ? new Date(Date.now() + dias_validade * 24 * 60 * 60 * 1000)
+        : adicionarMeses(new Date(), 1);
   }
 
   const usuarioAtualizado = await atualizarAssinaturaUsuario(
@@ -96,6 +114,33 @@ export async function alterarAssinaturaUsuario({
   }
 
   return usuarioAtualizado;
+}
+
+export function assinaturaEstaAtiva(
+  usuario: Pick<Usuario, 'status_assinatura' | 'assinatura_expira_em'>
+): boolean {
+  const statusComAcesso =
+    usuario.status_assinatura === 'ativa' || usuario.status_assinatura === 'cancelada';
+
+  if (!statusComAcesso) return false;
+  if (!usuario.assinatura_expira_em) return usuario.status_assinatura === 'ativa';
+
+  return new Date(usuario.assinatura_expira_em) > new Date();
+}
+
+function formatarAssinatura(
+  usuario: Pick<Usuario, 'plano' | 'status_assinatura' | 'assinatura_expira_em'>
+) {
+  const assinante = assinaturaEstaAtiva(usuario);
+
+  return {
+    plano: assinante ? usuario.plano : 'gratuito',
+    status_assinatura:
+      !assinante && (usuario.status_assinatura === 'ativa' || usuario.status_assinatura === 'cancelada')
+        ? 'expirada'
+        : usuario.status_assinatura,
+    assinante,
+  };
 }
 
 export async function cadastrarUsuario({ nome, email, senha }: CriarUsuarioEntrada) {
@@ -146,16 +191,49 @@ export async function autenticarUsuario({ email, senha }: LoginEntrada) {
       nome: usuario.nome,
       email: usuario.email,
       papel: usuario.papel,
+      ...formatarAssinatura(usuario),
     },
   };
 }
 
 export async function obterPerfilUsuario(id: number) {
-  return buscarUsuarioPorId(id);
+  const usuario = await buscarUsuarioPorId(id);
+  if (!usuario) return null;
+
+  return {
+    id: usuario.id,
+    nome: usuario.nome,
+    email: usuario.email,
+    papel: usuario.papel,
+    ...formatarAssinatura(usuario),
+    assinatura_expira_em: usuario.assinatura_expira_em
+  };
+}
+
+export async function cancelarPropriaAssinatura(id: number) {
+  const usuario = await buscarUsuarioPorId(id);
+
+  if (!usuario) {
+    throw new Error('USUARIO_NAO_ENCONTRADO');
+  }
+
+  if (usuario.status_assinatura !== 'ativa' || !assinaturaEstaAtiva(usuario)) {
+    throw new Error('ASSINATURA_NAO_ATIVA_OU_VENCIDA');
+  }
+
+  return cancelarAssinaturaDoUsuario(id);
 }
 
 export async function listarUsuarios() {
-  return listarTodosUsuarios();
+  const usuarios = await listarTodosUsuarios();
+
+  return usuarios.map((usuario) => ({
+    id: usuario.id,
+    nome: usuario.nome,
+    email: usuario.email,
+    papel: usuario.papel,
+    ...formatarAssinatura(usuario),
+  }));
 }
 
 export async function solicitarRecuperacaoSenha(email: string): Promise<void> {
@@ -197,3 +275,18 @@ export async function redefinirSenha(
   const novaSenhaHash = await bcrypt.hash(novaSenha, 10);
   await atualizarSenhaELimparToken(usuario.id, novaSenhaHash);
 }
+
+export async function reativarPropriaAssinatura(id: number) {
+  const usuario = await buscarUsuarioPorId(id);
+
+  if (!usuario) {
+    throw new Error('USUARIO_NAO_ENCONTRADO');
+  }
+
+  if (usuario.status_assinatura !== 'cancelada' || !assinaturaEstaAtiva(usuario)) {
+    throw new Error('ASSINATURA_NAO_PODE_SER_REATIVADA');
+  }
+
+  return reativarAssinaturaDoUsuario(id);
+}
+

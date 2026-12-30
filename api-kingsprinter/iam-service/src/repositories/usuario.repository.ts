@@ -4,7 +4,6 @@ import {
   StatusAssinatura,
   Usuario,
 } from '../models/usuario.model';
-import { Op } from 'sequelize';
 
 const CAMPOS_PUBLICOS = [
   'id',
@@ -103,17 +102,6 @@ export async function salvarTokenRecuperacao(
   );
 }
 
-export async function buscarUsuarioPorTokenRecuperacao(
-  tokenHash: string
-): Promise<Usuario | null> {
-  return Usuario.findOne({
-    where: {
-      token_recuperacao_hash: tokenHash,
-      token_recuperacao_expira_em: { [Op.gt]: new Date() },
-    },
-  });
-}
-
 export async function atualizarSenhaELimparToken(
   id: number,
   novaSenhaHash: string
@@ -148,4 +136,38 @@ export async function registrarTentativaInvalida(usuario: Usuario): Promise<void
     { tentativas_recuperacao: novasTentativas },
     { where: { id: usuario.id } }
   );
+}
+
+export async function cancelarAssinaturaDoUsuario(id: number) {
+  const usuario = await Usuario.findByPk(id);
+  if (!usuario) return null;
+
+  usuario.status_assinatura = 'cancelada';
+  await usuario.save();
+
+  return {
+    id: usuario.id,
+    nome: usuario.nome,
+    email: usuario.email,
+    plano: usuario.plano,
+    status_assinatura: usuario.status_assinatura,
+    assinatura_expira_em: usuario.assinatura_expira_em,
+  };
+}
+
+export async function reativarAssinaturaDoUsuario(id: number) {
+  const usuario = await Usuario.findByPk(id);
+  if (!usuario) return null;
+
+  usuario.status_assinatura = 'ativa';
+  await usuario.save();
+
+  return {
+    id: usuario.id,
+    nome: usuario.nome,
+    email: usuario.email,
+    plano: usuario.plano,
+    status_assinatura: usuario.status_assinatura,
+    assinatura_expira_em: usuario.assinatura_expira_em,
+  };
 }

@@ -8,7 +8,9 @@ import {
   alterarPapelUsuario,
   alterarAssinaturaUsuario,
   redefinirSenha,
-  solicitarRecuperacaoSenha
+  solicitarRecuperacaoSenha,
+  cancelarPropriaAssinatura,
+  reativarPropriaAssinatura
 } from '../services/usuario.service';
 
 export async function criarUsuarioController(req: Request, res: Response) {
@@ -213,5 +215,47 @@ export async function redefinirSenhaController(req: Request, res: Response) {
 
     console.error(erro);
     return res.status(500).json({ erro: 'Erro interno ao redefinir senha.' });
+  }
+}
+
+export async function cancelarAssinaturaPropria(req: RequisicaoAutenticada, res: Response) {
+  try {
+    const resultado = await cancelarPropriaAssinatura(req.usuario!.sub);
+    return res.status(200).json({
+      mensagem: 'Assinatura cancelada. O acesso continuará disponível até o fim do período atual.',
+      usuario: resultado,
+    });
+  } catch (erro) {
+    if (erro instanceof Error && erro.message === 'USUARIO_NAO_ENCONTRADO') {
+      return res.status(404).json({ erro: 'Usuário não encontrado.' });
+    }
+    if (erro instanceof Error && erro.message === 'ASSINATURA_NAO_ATIVA_OU_VENCIDA') {
+      return res.status(400).json({ erro: 'Você não possui uma assinatura ativa para cancelar.' });
+    }
+
+    console.error(erro);
+    return res.status(500).json({ erro: 'Erro interno ao cancelar assinatura.' });
+  }
+}
+
+export async function reativarAssinaturaPropria(req: RequisicaoAutenticada, res: Response) {
+  try {
+    const resultado = await reativarPropriaAssinatura(req.usuario!.sub);
+    return res.status(200).json({
+      mensagem: 'Assinatura reativada com sucesso. A renovação automática foi restabelecida.',
+      usuario: resultado,
+    });
+  } catch (erro) {
+    if (erro instanceof Error && erro.message === 'USUARIO_NAO_ENCONTRADO') {
+      return res.status(404).json({ erro: 'Usuário não encontrado.' });
+    }
+    if (erro instanceof Error && erro.message === 'ASSINATURA_NAO_PODE_SER_REATIVADA') {
+      return res.status(400).json({
+        erro: 'Não há assinatura cancelada dentro do período vigente para reativar.',
+      });
+    }
+
+    console.error(erro);
+    return res.status(500).json({ erro: 'Erro interno ao reativar assinatura.' });
   }
 }

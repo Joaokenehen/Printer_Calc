@@ -23,7 +23,7 @@ Content-Type: application/json
 
 {
   "email": "joao@teste.com",
-  "senha": "NovaSenha123!"
+  "senha": "NovaNovaSenha!"
 }
 
 ### 4. Perfil do usuário autenticado (qualquer papel)
@@ -44,7 +44,7 @@ Content-Type: application/json
 }
 
 ### 7. Ativar assinatura Pro de um usuário (somente admin)
-PATCH {{baseUrl}}/usuarios/2/assinatura
+PATCH {{baseUrl}}/usuarios/1/assinatura
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -81,7 +81,15 @@ POST {{baseUrl}}/redefinir-senha
 Content-Type: application/json
 
 {
-  "email": "usuario@exemplo.com",
-  "token": "25bb47e2d8e7ad13e5b3da6d95a1c33d338bbf0c23344baec8b6d67c3f3c3883",
-  "nova_senha": "NovaSenha123!"
+  "email": "joao@teste.com",
+  "token": "311660",
+  "nova_senha": "NovaNovaSenha!"
 }
+
+### 12. Cancelar a própria assinatura (usuário autenticado)
+PATCH {{baseUrl}}/me/assinatura/cancelar
+Authorization: Bearer {{token}}
+
+### 13. Reativar a própria assinatura cancelada (usuário autenticado)
+PATCH {{baseUrl}}/me/assinatura/reativar
+Authorization: Bearer {{token}}
