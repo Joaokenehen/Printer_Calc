@@ -13,7 +13,7 @@ Content-Type: application/json
 {
   "nome": "teste",
   "email": "joao@teste2.com",
-  "senha": "senha123"
+  "senha": "Senha1234!"
 }
 
 ### 3. Login (gera o JWT e preenche @token automaticamente)
@@ -23,7 +23,7 @@ Content-Type: application/json
 
 {
   "email": "joao@teste.com",
-  "senha": "senha123"
+  "senha": "NovaSenha123!"
 }
 
 ### 4. Perfil do usuário autenticado (qualquer papel)
@@ -67,3 +67,21 @@ Content-Type: application/json
 ### 9. Testar rota exclusiva de assinante Pro
 GET {{baseUrl}}/pro/teste
 Authorization: Bearer {{token}}
+
+### 10. Solicitar recuperação de senha (público)
+POST {{baseUrl}}/esqueci-senha
+Content-Type: application/json
+
+{
+  "email": "joao@teste.com"
+}
+
+### 11. Redefinir senha com o token exibido no console do container (público)
+POST {{baseUrl}}/redefinir-senha
+Content-Type: application/json
+
+{
+  "email": "usuario@exemplo.com",
+  "token": "25bb47e2d8e7ad13e5b3da6d95a1c33d338bbf0c23344baec8b6d67c3f3c3883",
+  "nova_senha": "NovaSenha123!"
+}

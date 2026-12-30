@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { PapelUsuario, PlanoUsuario, StatusAssinatura } from '../models/usuario.model';
 import {
@@ -7,8 +8,13 @@ import {
   criarRegistroUsuario,
   listarTodosUsuarios,
   atualizarPapelUsuario,
-  atualizarAssinaturaUsuario
+  atualizarAssinaturaUsuario,
+  atualizarSenhaELimparToken,
+  buscarUsuarioPorTokenRecuperacao,
+  salvarTokenRecuperacao,
+  registrarTentativaInvalida
 } from '../repositories/usuario.repository';
+import { enviarEmailRecuperacao } from './email.service';
 
 interface CriarUsuarioEntrada {
   nome: string;
@@ -37,6 +43,10 @@ function obterJwtSecret(): string {
     throw new Error('JWT_SECRET não configurado no ambiente.');
   }
   return segredo;
+}
+
+function gerarHashToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
 }
 
 export async function alterarPapelUsuario(id: number, papel: PapelUsuario) {
@@ -146,4 +156,44 @@ export async function obterPerfilUsuario(id: number) {
 
 export async function listarUsuarios() {
   return listarTodosUsuarios();
+}
+
+export async function solicitarRecuperacaoSenha(email: string): Promise<void> {
+  const usuario = await buscarUsuarioPorEmail(email);
+
+  // Não revela se o e-mail existe no banco
+  if (!usuario) return;
+
+  const token = crypto.randomInt(100000, 1000000).toString();
+  const tokenHash = gerarHashToken(token);
+  const expiraEm = new Date(Date.now() + 15 * 60 * 1000); // 15 minutos
+
+  await salvarTokenRecuperacao(usuario.id, tokenHash, expiraEm);
+  await enviarEmailRecuperacao(usuario.email, token);
+}
+
+export async function redefinirSenha(
+  email: string,
+  token: string,
+  novaSenha: string,
+): Promise<void> {
+  const usuario = await buscarUsuarioPorEmail(email);
+
+  if (!usuario || !usuario.token_recuperacao_hash || !usuario.token_recuperacao_expira_em) {
+    throw new Error('TOKEN_RECUPERACAO_INVALIDO');
+  }
+
+  if (new Date(usuario.token_recuperacao_expira_em) <= new Date()) {
+    throw new Error('TOKEN_RECUPERACAO_INVALIDO');
+  }
+
+  const tokenHash = gerarHashToken(token);
+
+  if (usuario.token_recuperacao_hash !== tokenHash) {
+    await registrarTentativaInvalida(usuario);
+    throw new Error('TOKEN_RECUPERACAO_INVALIDO');
+  }
+
+  const novaSenhaHash = await bcrypt.hash(novaSenha, 10);
+  await atualizarSenhaELimparToken(usuario.id, novaSenhaHash);
 }

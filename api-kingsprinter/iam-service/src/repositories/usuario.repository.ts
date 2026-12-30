@@ -4,6 +4,7 @@ import {
   StatusAssinatura,
   Usuario,
 } from '../models/usuario.model';
+import { Op } from 'sequelize';
 
 const CAMPOS_PUBLICOS = [
   'id',
@@ -74,6 +75,8 @@ export async function atualizarAssinaturaUsuario(
   usuario.assinatura_expira_em = assinaturaExpiraEm;
   await usuario.save();
 
+  
+
   return {
     id: usuario.id,
     nome: usuario.nome,
@@ -82,5 +85,67 @@ export async function atualizarAssinaturaUsuario(
     plano: usuario.plano,
     status_assinatura: usuario.status_assinatura,
     assinatura_expira_em: usuario.assinatura_expira_em,
-  };
+  }; 
+}
+
+export async function salvarTokenRecuperacao(
+  id: number,
+  tokenHash: string,
+  expiraEm: Date
+): Promise<void> {
+  await Usuario.update(
+    {
+      token_recuperacao_hash: tokenHash,
+      token_recuperacao_expira_em: expiraEm,
+      tentativas_recuperacao: 0,
+    },
+    { where: { id } }
+  );
+}
+
+export async function buscarUsuarioPorTokenRecuperacao(
+  tokenHash: string
+): Promise<Usuario | null> {
+  return Usuario.findOne({
+    where: {
+      token_recuperacao_hash: tokenHash,
+      token_recuperacao_expira_em: { [Op.gt]: new Date() },
+    },
+  });
+}
+
+export async function atualizarSenhaELimparToken(
+  id: number,
+  novaSenhaHash: string
+): Promise<void> {
+  await Usuario.update(
+    {
+      senha_hash: novaSenhaHash,
+      token_recuperacao_hash: null,
+      token_recuperacao_expira_em: null,
+      tentativas_recuperacao: 0,
+    },
+    { where: { id } }
+  );
+}
+
+export async function registrarTentativaInvalida(usuario: Usuario): Promise<void> {
+  const novasTentativas = usuario.tentativas_recuperacao + 1;
+
+  if (novasTentativas >= 5) {
+    await Usuario.update(
+      {
+        token_recuperacao_hash: null,
+        token_recuperacao_expira_em: null,
+        tentativas_recuperacao: 0,
+      },
+      { where: { id: usuario.id } }
+    );
+    return;
+  }
+
+  await Usuario.update(
+    { tentativas_recuperacao: novasTentativas },
+    { where: { id: usuario.id } }
+  );
 }

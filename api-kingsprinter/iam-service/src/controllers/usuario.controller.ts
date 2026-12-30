@@ -6,7 +6,9 @@ import {
   listarUsuarios,
   obterPerfilUsuario,
   alterarPapelUsuario,
-  alterarAssinaturaUsuario
+  alterarAssinaturaUsuario,
+  redefinirSenha,
+  solicitarRecuperacaoSenha
 } from '../services/usuario.service';
 
 export async function criarUsuarioController(req: Request, res: Response) {
@@ -158,4 +160,58 @@ export function validarAcessoProController(req: RequisicaoAutenticada, res: Resp
     mensagem: 'Acesso Pro liberado.',
     usuario_id: req.usuario?.sub,
   });
+}
+
+export async function esqueciSenhaController(req: Request, res: Response) {
+  const { email } = req.body;
+
+  if (!email || typeof email !== 'string') {
+    return res.status(400).json({ erro: 'E-mail é obrigatório.' });
+  }
+
+  try {
+    await solicitarRecuperacaoSenha(email);
+    return res.status(200).json({
+      mensagem: 'Se o e-mail estiver cadastrado, enviaremos as instruções de recuperação.',
+    });
+  } catch (erro) {
+    console.error(erro);
+    return res.status(500).json({ erro: 'Erro interno ao solicitar recuperação de senha.' });
+  }
+}
+
+export async function redefinirSenhaController(req: Request, res: Response) {
+  const { email, token, nova_senha } = req.body;
+
+  if (!email || typeof email !== 'string') {
+    return res.status(400).json({ erro: 'E-mail é obrigatório.' });
+  }
+
+  if (!token || typeof token !== 'string') {
+    return res.status(400).json({ erro: 'Token é obrigatório.' });
+  }
+
+  if (typeof nova_senha !== 'string' || nova_senha.length < 6) {
+    return res.status(400).json({ erro: 'A nova senha deve ter pelo menos 6 caracteres.' });
+  }
+
+  if (!/[A-Z]/.test(nova_senha)) {
+    return res.status(400).json({ erro: 'A nova senha deve ter pelo menos uma letra maiúscula.' });
+  }
+
+  if (!/[^A-Za-z0-9]/.test(nova_senha)) {
+    return res.status(400).json({ erro: 'A nova senha deve ter pelo menos um caractere especial.' });
+  }
+
+  try {
+    await redefinirSenha(email, token, nova_senha);
+    return res.status(200).json({ mensagem: 'Senha redefinida com sucesso.' });
+  } catch (erro) {
+    if (erro instanceof Error && erro.message === 'TOKEN_RECUPERACAO_INVALIDO') {
+      return res.status(400).json({ erro: 'Código inválido ou expirado.' });
+    }
+
+    console.error(erro);
+    return res.status(500).json({ erro: 'Erro interno ao redefinir senha.' });
+  }
 }

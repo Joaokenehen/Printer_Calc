@@ -7,14 +7,19 @@ import {
   alterarPapelController,
   validarAcessoProController,
   alterarAssinaturaController,
+  esqueciSenhaController,
+  redefinirSenhaController,
 } from '../controllers/usuario.controller';
 import { autenticarToken, autorizarPapeis, exigirAssinaturaAtiva } from '../middlewares/auth.middleware';
+import { limiteEsqueciSenha, limiteRedefinirSenha } from '../middlewares/rate_limit.middleware';
 
 const usuarioRoutes = Router();
 
 // Rotas públicas
 usuarioRoutes.post('/usuarios', criarUsuarioController);
 usuarioRoutes.post('/login', loginController);
+usuarioRoutes.post('/esqueci-senha',limiteEsqueciSenha, esqueciSenhaController);
+usuarioRoutes.post('/redefinir-senha',limiteRedefinirSenha, redefinirSenhaController);
 
 // Qualquer usuário autenticado
 usuarioRoutes.get('/me', autenticarToken, perfilController);

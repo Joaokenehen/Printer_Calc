@@ -22,6 +22,9 @@ export class Usuario extends Model<InferAttributes<Usuario>, InferCreationAttrib
   declare plano: CreationOptional<PlanoUsuario>;
   declare status_assinatura: CreationOptional<StatusAssinatura>;
   declare assinatura_expira_em: CreationOptional<Date | null>;
+  declare token_recuperacao_hash: CreationOptional<string | null>;
+  declare token_recuperacao_expira_em: CreationOptional<Date | null>;
+  declare tentativas_recuperacao: CreationOptional<number>;
 }
 
 Usuario.init(
@@ -64,9 +67,25 @@ Usuario.init(
         allowNull: true,
         defaultValue: null,
     },
+    token_recuperacao_hash: {
+      type: DataTypes.STRING(64),
+      allowNull: true,
+      defaultValue: null,
+    },
+    token_recuperacao_expira_em: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      defaultValue: null,
+    },
+    tentativas_recuperacao: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+    },
     criado_em: DataTypes.DATE,
     atualizado_em: DataTypes.DATE,
   },
+  
   {
     sequelize,
     tableName: 'usuarios',
