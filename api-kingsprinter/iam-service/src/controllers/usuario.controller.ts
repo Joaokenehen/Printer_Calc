@@ -16,6 +16,18 @@ export async function criarUsuarioController(req: Request, res: Response) {
     return res.status(400).json({ erro: 'nome, email e senha são obrigatórios.' });
   }
 
+  if(typeof senha !== 'string' || senha.length < 6) {
+    return res.status(400).json({ erro: 'Senha muito curta, ter pelo menos 6 caracteres'});
+  }
+
+  if (!/[A-Z]/.test(senha)) {
+    return res.status(400).json({ erro: 'A senha deve ter pelo menos uma letra maiúscula.' });
+  }
+
+  if (!/[^A-Za-z0-9]/.test(senha)) {
+    return res.status(400).json({ erro: 'A senha deve ter pelo menos um caractere especial.' });
+  }
+
   try {
     const usuario = await cadastrarUsuario({ nome, email, senha });
     return res.status(201).json(usuario);
@@ -91,6 +103,13 @@ export async function perfilController(req: RequisicaoAutenticada, res: Response
 export async function listarUsuariosController(_req: Request, res: Response) {
   try {
     const usuarios = await listarUsuarios();
+    if(usuarios.length === 1){
+
+      return res.status(200).json({
+      mensagem: 'O único usuário existente é o seu.',
+      usuarios,
+      });   
+    }
     return res.status(200).json(usuarios);
   } catch (erro) {
     console.error(erro);

@@ -1,0 +1,69 @@
+// Promover usuário admin: docker exec -it p3d_mysql mysql -u admin -padmin123 iam_db -e "UPDATE usuarios SET papel = 'admin' WHERE id = 1; SELECT id, nome, email, papel, plano, status_assinatura FROM usuarios;"
+
+@baseUrl = http://localhost:8080/api/iam
+@token = {{login.response.body.token}}
+
+### 1. Health Check
+GET {{baseUrl}}/health
+
+### 2. Cadastrar usuário (público - nasce com papel "usuario")
+POST {{baseUrl}}/usuarios
+Content-Type: application/json
+
+{
+  "nome": "teste",
+  "email": "joao@teste2.com",
+  "senha": "senha123"
+}
+
+### 3. Login (gera o JWT e preenche @token automaticamente)
+# @name login
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "joao@teste.com",
+  "senha": "senha123"
+}
+
+### 4. Perfil do usuário autenticado (qualquer papel)
+GET {{baseUrl}}/me
+Authorization: Bearer {{token}}
+
+### 5. Listar todos os usuários (somente papel "admin")
+GET {{baseUrl}}/usuarios
+Authorization: Bearer {{token}}
+
+### 6. Alterar papel de um usuário (somente papel "admin")
+PATCH {{baseUrl}}/usuarios/2/papel
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "papel": "usuario"
+}
+
+### 7. Ativar assinatura Pro de um usuário (somente admin)
+PATCH {{baseUrl}}/usuarios/2/assinatura
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "plano": "pro",
+  "status_assinatura": "ativa",
+  "dias_validade": 30
+}
+
+### 8. Cancelar/expirar assinatura de um usuário (somente admin)
+PATCH {{baseUrl}}/usuarios/2/assinatura
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "plano": "gratuito",
+  "status_assinatura": "cancelada"
+}
+
+### 9. Testar rota exclusiva de assinante Pro
+GET {{baseUrl}}/pro/teste
+Authorization: Bearer {{token}}
