@@ -7,7 +7,7 @@ const PORT = Number(process.env.PORT) || 3001;
 async function iniciar() {
   try {
     await sequelize.authenticate();
-    await sequelize.sync();
+    await sequelize.sync({alter: true});
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`iam-service rodando na porta ${PORT}`);
     });
